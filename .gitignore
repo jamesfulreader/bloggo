@@ -1,0 +1,19 @@
+# Binaries
+*.exe
+*.test
+*.out
+
+# Environment
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+
+# Kilo
+AGENTS.md
