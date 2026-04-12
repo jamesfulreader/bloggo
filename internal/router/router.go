@@ -1,13 +1,15 @@
 package router
 
 import (
+	"os"
+
 	"github.com/gin-gonic/gin"
 	"github.com/jamesfulreader/bloggo/internal/handler"
 	"github.com/jamesfulreader/bloggo/internal/middleware"
 )
 
 // Setup initializes the Gin engine and registers all application routes.
-func Setup(postHandler *handler.PostHandler) *gin.Engine {
+func Setup(postHandler *handler.PostHandler, userHandler *handler.UserHandler) *gin.Engine {
 	r := gin.New()
 
 	r.Use(gin.Logger())
@@ -23,6 +25,8 @@ func Setup(postHandler *handler.PostHandler) *gin.Engine {
 		v1.PUT("/posts/:id", postHandler.UpdatePost)
 		v1.PATCH("/posts/:id", postHandler.UpdatePostPartial)
 		v1.DELETE("/posts/:id", postHandler.DeletePost)
+
+		v1.GET("/me", middleware.Auth(os.Getenv("JWT_SECRET")), userHandler.GetUserRole)
 	}
 
 	return r

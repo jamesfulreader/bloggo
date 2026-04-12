@@ -6,7 +6,25 @@ package sqlc
 
 import (
 	"time"
+
+	"github.com/google/uuid"
 )
+
+type Comment struct {
+	ID        int32
+	PostID    int32
+	AuthorID  uuid.UUID
+	Content   string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type Like struct {
+	ID        int32
+	PostID    int32
+	UserID    uuid.UUID
+	CreatedAt time.Time
+}
 
 type Post struct {
 	ID        int32
@@ -14,4 +32,15 @@ type Post struct {
 	Content   string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	AuthorID  uuid.NullUUID
+}
+
+type User struct {
+	ID           uuid.UUID
+	Username     string
+	Email        string
+	PasswordHash string
+	Role         string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }

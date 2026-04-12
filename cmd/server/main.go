@@ -29,9 +29,10 @@ func main() {
 
 	// 3. Initialize Handlers
 	queries := sqlc.New(conn)
-	h := handler.NewPostHandler(queries)
+	postHandler := handler.NewPostHandler(queries)
+	userHandler := handler.NewUserHandler(queries, "")
 
 	// 4. Setup Router & Routes
-	r := router.Setup(h)
+	r := router.Setup(postHandler, userHandler)
 	r.Run(cfg.Port)
 }

@@ -1,0 +1,4 @@
+goose:
+  driver: postgres
+  dsn: "user=bloggo password=bloggo dbname=bloggo sslmode=disable host=localhost port=5432"
+  migrate_dir: migrations
