@@ -7,10 +7,49 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/google/uuid"
 )
 
+const countLikesByPost = `-- name: CountLikesByPost :one
+SELECT COUNT(*) FROM likes WHERE post_id = $1
+`
+
+func (q *Queries) CountLikesByPost(ctx context.Context, postID int32) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countLikesByPost, postID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const createComment = `-- name: CreateComment :one
+
+INSERT INTO comments (post_id, author_id, content) VALUES ($1, $2, $3) RETURNING id, post_id, author_id, content, created_at, updated_at
+`
+
+type CreateCommentParams struct {
+	PostID   int32
+	AuthorID uuid.UUID
+	Content  string
+}
+
+// Comments queries
+func (q *Queries) CreateComment(ctx context.Context, arg CreateCommentParams) (Comment, error) {
+	row := q.db.QueryRowContext(ctx, createComment, arg.PostID, arg.AuthorID, arg.Content)
+	var i Comment
+	err := row.Scan(
+		&i.ID,
+		&i.PostID,
+		&i.AuthorID,
+		&i.Content,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const createPost = `-- name: CreatePost :one
-INSERT INTO posts (title, content) VALUES ($1, $2) RETURNING id, title, content, created_at, updated_at
+INSERT INTO posts (title, content) VALUES ($1, $2) RETURNING id, title, content, created_at, updated_at, author_id
 `
 
 type CreatePostParams struct {
@@ -27,8 +66,51 @@ func (q *Queries) CreatePost(ctx context.Context, arg CreatePostParams) (Post, e
 		&i.Content,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AuthorID,
 	)
 	return i, err
+}
+
+const createUser = `-- name: CreateUser :one
+
+INSERT INTO users (username, email, password_hash, role) VALUES ($1, $2, $3, $4) RETURNING id, username, email, password_hash, role, created_at, updated_at
+`
+
+type CreateUserParams struct {
+	Username     string
+	Email        string
+	PasswordHash string
+	Role         string
+}
+
+// Users queries
+func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
+	row := q.db.QueryRowContext(ctx, createUser,
+		arg.Username,
+		arg.Email,
+		arg.PasswordHash,
+		arg.Role,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Role,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const deleteComment = `-- name: DeleteComment :exec
+DELETE FROM comments WHERE id = $1
+`
+
+func (q *Queries) DeleteComment(ctx context.Context, id int32) error {
+	_, err := q.db.ExecContext(ctx, deleteComment, id)
+	return err
 }
 
 const deletePost = `-- name: DeletePost :exec
@@ -40,8 +122,56 @@ func (q *Queries) DeletePost(ctx context.Context, id int32) error {
 	return err
 }
 
+const deleteUser = `-- name: DeleteUser :exec
+DELETE FROM users WHERE id = $1
+`
+
+func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteUser, id)
+	return err
+}
+
+const getComment = `-- name: GetComment :one
+SELECT id, post_id, author_id, content, created_at, updated_at FROM comments WHERE id = $1
+`
+
+func (q *Queries) GetComment(ctx context.Context, id int32) (Comment, error) {
+	row := q.db.QueryRowContext(ctx, getComment, id)
+	var i Comment
+	err := row.Scan(
+		&i.ID,
+		&i.PostID,
+		&i.AuthorID,
+		&i.Content,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getLike = `-- name: GetLike :one
+SELECT id, post_id, user_id, created_at FROM likes WHERE post_id = $1 AND user_id = $2
+`
+
+type GetLikeParams struct {
+	PostID int32
+	UserID uuid.UUID
+}
+
+func (q *Queries) GetLike(ctx context.Context, arg GetLikeParams) (Like, error) {
+	row := q.db.QueryRowContext(ctx, getLike, arg.PostID, arg.UserID)
+	var i Like
+	err := row.Scan(
+		&i.ID,
+		&i.PostID,
+		&i.UserID,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getPost = `-- name: GetPost :one
-SELECT id, title, content, created_at, updated_at FROM posts WHERE id = $1
+SELECT id, title, content, created_at, updated_at, author_id FROM posts WHERE id = $1
 `
 
 func (q *Queries) GetPost(ctx context.Context, id int32) (Post, error) {
@@ -53,26 +183,108 @@ func (q *Queries) GetPost(ctx context.Context, id int32) (Post, error) {
 		&i.Content,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AuthorID,
 	)
 	return i, err
 }
 
-const listPosts = `-- name: ListPosts :many
-SELECT id, title, content, created_at, updated_at FROM posts ORDER BY created_at DESC
+const getUserByEmail = `-- name: GetUserByEmail :one
+SELECT id, username, email, password_hash, role, created_at, updated_at FROM users WHERE email = $1
 `
 
-func (q *Queries) ListPosts(ctx context.Context) ([]Post, error) {
-	rows, err := q.db.QueryContext(ctx, listPosts)
+func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
+	row := q.db.QueryRowContext(ctx, getUserByEmail, email)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Role,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getUserByID = `-- name: GetUserByID :one
+SELECT id, username, email, password_hash, role, created_at, updated_at FROM users WHERE id = $1
+`
+
+func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRowContext(ctx, getUserByID, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Role,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getUserByUsername = `-- name: GetUserByUsername :one
+SELECT id, username, email, password_hash, role, created_at, updated_at FROM users WHERE username = $1
+`
+
+func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
+	row := q.db.QueryRowContext(ctx, getUserByUsername, username)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Role,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const likePost = `-- name: LikePost :one
+
+INSERT INTO likes (post_id, user_id) VALUES ($1, $2) RETURNING id, post_id, user_id, created_at
+`
+
+type LikePostParams struct {
+	PostID int32
+	UserID uuid.UUID
+}
+
+// Likes queries
+func (q *Queries) LikePost(ctx context.Context, arg LikePostParams) (Like, error) {
+	row := q.db.QueryRowContext(ctx, likePost, arg.PostID, arg.UserID)
+	var i Like
+	err := row.Scan(
+		&i.ID,
+		&i.PostID,
+		&i.UserID,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const listCommentsByPost = `-- name: ListCommentsByPost :many
+SELECT id, post_id, author_id, content, created_at, updated_at FROM comments WHERE post_id = $1 ORDER BY created_at DESC
+`
+
+func (q *Queries) ListCommentsByPost(ctx context.Context, postID int32) ([]Comment, error) {
+	rows, err := q.db.QueryContext(ctx, listCommentsByPost, postID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Post
+	var items []Comment
 	for rows.Next() {
-		var i Post
+		var i Comment
 		if err := rows.Scan(
 			&i.ID,
-			&i.Title,
+			&i.PostID,
+			&i.AuthorID,
 			&i.Content,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -90,8 +302,217 @@ func (q *Queries) ListPosts(ctx context.Context) ([]Post, error) {
 	return items, nil
 }
 
+const listCommentsByUser = `-- name: ListCommentsByUser :many
+SELECT id, post_id, author_id, content, created_at, updated_at FROM comments WHERE author_id = $1 ORDER BY created_at DESC
+`
+
+func (q *Queries) ListCommentsByUser(ctx context.Context, authorID uuid.UUID) ([]Comment, error) {
+	rows, err := q.db.QueryContext(ctx, listCommentsByUser, authorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Comment
+	for rows.Next() {
+		var i Comment
+		if err := rows.Scan(
+			&i.ID,
+			&i.PostID,
+			&i.AuthorID,
+			&i.Content,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLikedPostsByUser = `-- name: ListLikedPostsByUser :many
+SELECT p.id, p.title, p.content, p.created_at, p.updated_at, p.author_id FROM posts p
+INNER JOIN likes l ON p.id = l.post_id
+WHERE l.user_id = $1
+ORDER BY l.created_at DESC
+`
+
+func (q *Queries) ListLikedPostsByUser(ctx context.Context, userID uuid.UUID) ([]Post, error) {
+	rows, err := q.db.QueryContext(ctx, listLikedPostsByUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Post
+	for rows.Next() {
+		var i Post
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Content,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.AuthorID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLikesByPost = `-- name: ListLikesByPost :many
+SELECT id, post_id, user_id, created_at FROM likes WHERE post_id = $1 ORDER BY created_at DESC
+`
+
+func (q *Queries) ListLikesByPost(ctx context.Context, postID int32) ([]Like, error) {
+	rows, err := q.db.QueryContext(ctx, listLikesByPost, postID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Like
+	for rows.Next() {
+		var i Like
+		if err := rows.Scan(
+			&i.ID,
+			&i.PostID,
+			&i.UserID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPosts = `-- name: ListPosts :many
+SELECT id, title, content, created_at, updated_at, author_id FROM posts ORDER BY created_at DESC
+`
+
+func (q *Queries) ListPosts(ctx context.Context) ([]Post, error) {
+	rows, err := q.db.QueryContext(ctx, listPosts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Post
+	for rows.Next() {
+		var i Post
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Content,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.AuthorID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUsers = `-- name: ListUsers :many
+SELECT id, username, email, password_hash, role, created_at, updated_at FROM users ORDER BY created_at DESC
+`
+
+func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
+	rows, err := q.db.QueryContext(ctx, listUsers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []User
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.Email,
+			&i.PasswordHash,
+			&i.Role,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const unlikePost = `-- name: UnlikePost :exec
+DELETE FROM likes WHERE post_id = $1 AND user_id = $2
+`
+
+type UnlikePostParams struct {
+	PostID int32
+	UserID uuid.UUID
+}
+
+func (q *Queries) UnlikePost(ctx context.Context, arg UnlikePostParams) error {
+	_, err := q.db.ExecContext(ctx, unlikePost, arg.PostID, arg.UserID)
+	return err
+}
+
+const updateComment = `-- name: UpdateComment :one
+UPDATE comments SET content = $2, updated_at = NOW() WHERE id = $1 RETURNING id, post_id, author_id, content, created_at, updated_at
+`
+
+type UpdateCommentParams struct {
+	ID      int32
+	Content string
+}
+
+func (q *Queries) UpdateComment(ctx context.Context, arg UpdateCommentParams) (Comment, error) {
+	row := q.db.QueryRowContext(ctx, updateComment, arg.ID, arg.Content)
+	var i Comment
+	err := row.Scan(
+		&i.ID,
+		&i.PostID,
+		&i.AuthorID,
+		&i.Content,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const updatePost = `-- name: UpdatePost :one
-UPDATE posts SET title = $2, content = $3 WHERE id = $1 RETURNING id, title, content, created_at, updated_at
+UPDATE posts SET title = $2, content = $3 WHERE id = $1 RETURNING id, title, content, created_at, updated_at, author_id
 `
 
 type UpdatePostParams struct {
@@ -109,12 +530,13 @@ func (q *Queries) UpdatePost(ctx context.Context, arg UpdatePostParams) (Post, e
 		&i.Content,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AuthorID,
 	)
 	return i, err
 }
 
 const updatePostPartial = `-- name: UpdatePostPartial :one
-UPDATE posts SET title = COALESCE($2, title), content = COALESCE($3, content) WHERE id = $1 RETURNING id, title, content, created_at, updated_at
+UPDATE posts SET title = COALESCE($2, title), content = COALESCE($3, content) WHERE id = $1 RETURNING id, title, content, created_at, updated_at, author_id
 `
 
 type UpdatePostPartialParams struct {
@@ -130,6 +552,62 @@ func (q *Queries) UpdatePostPartial(ctx context.Context, arg UpdatePostPartialPa
 		&i.ID,
 		&i.Title,
 		&i.Content,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AuthorID,
+	)
+	return i, err
+}
+
+const updateUser = `-- name: UpdateUser :one
+UPDATE users SET username = $2, email = $3, role = $4, updated_at = NOW() WHERE id = $1 RETURNING id, username, email, password_hash, role, created_at, updated_at
+`
+
+type UpdateUserParams struct {
+	ID       uuid.UUID
+	Username string
+	Email    string
+	Role     string
+}
+
+func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error) {
+	row := q.db.QueryRowContext(ctx, updateUser,
+		arg.ID,
+		arg.Username,
+		arg.Email,
+		arg.Role,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Role,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateUserPassword = `-- name: UpdateUserPassword :one
+UPDATE users SET password_hash = $2, updated_at = NOW() WHERE id = $1 RETURNING id, username, email, password_hash, role, created_at, updated_at
+`
+
+type UpdateUserPasswordParams struct {
+	ID           uuid.UUID
+	PasswordHash string
+}
+
+func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) (User, error) {
+	row := q.db.QueryRowContext(ctx, updateUserPassword, arg.ID, arg.PasswordHash)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Role,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
