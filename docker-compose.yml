@@ -4,7 +4,7 @@ services:
     container_name: bloggo-db
     environment:
       - POSTGRES_USER=bloggo
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-bloggo}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
       - POSTGRES_DB=bloggo
     ports:
       - "5432:5432"
