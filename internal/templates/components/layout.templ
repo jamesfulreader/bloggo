@@ -1,0 +1,28 @@
+package components
+
+import "context"
+
+type LayoutProps struct {
+    Title string
+}
+
+templ Layout(props LayoutProps) {
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>{ props.Title }</title>
+        <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    </head>
+    <body>
+        <nav>
+            <a href="/">Home</a>
+            <a href="/posts">All Posts</a>
+        </nav>
+        <main>
+            { children... }
+        </main>
+    </body>
+    </html>
+}

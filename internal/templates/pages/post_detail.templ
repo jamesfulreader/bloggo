@@ -1,0 +1,32 @@
+package pages
+
+import (
+    "fmt"
+    "time"
+	"github.com/jamesfulreader/bloggo/internal/templates/components"
+)
+
+type PostDetailData struct {
+    ID int64
+    Title string
+    Author string
+    CreatedAt time.Time
+    Content string
+}
+
+templ PostDetailPage(data PostDetailData) {
+    @components.Layout(components.LayoutProps{Title: data.Title}) {
+        <article>
+            <h1>{ data.Title }</h1>
+            <p>
+               By { data.Author } - { data.CreatedAt.Format("Jan 2, 2026") }
+            </p>
+            <hr>
+            <div>{ data.Content }</div>
+        </article>
+
+        <div>
+            <a href="/posts">⬅️ Back to all posts</a>
+        </div>
+    }
+}

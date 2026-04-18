@@ -1,0 +1,39 @@
+package pages
+
+import (
+    "context"
+    "github.com/jamesfulreader/bloggo/internal/templates/components"
+	"time"
+)
+
+type PostListData struct {
+    Posts []PostItem
+}
+
+type PostItem struct {
+    ID int64
+    Title string
+    Author string
+    CreatedAt time.Time
+    Content string
+}
+
+templ PostListPage(data PostListData) {
+   @components.Layout(components.LayoutProps{Title: "All Posts"}) {
+    <h1>Blog Posts</h1>
+
+    if len(data.Posts) == 0 {
+        <p>No Posts</p>
+    } else {
+        for _, post := range data.Posts {
+            @components.PostCard(components.PostCardProps{
+                    ID:        post.ID,
+                    Title:     post.Title,
+                    Author:    post.Author,
+                    CreatedAt: post.CreatedAt,
+                    Content:   post.Content,
+                })
+            }
+        }
+    } 
+}

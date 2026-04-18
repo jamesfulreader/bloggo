@@ -1,0 +1,30 @@
+package components
+
+import "time"
+
+type PostCardProps struct {
+    ID int64
+    Title string
+    Author string
+    CreatedAt time.Time
+    Content string
+}
+
+templ PostCard(props PostCardProps) {
+    <article>
+        <h2>
+            <a href={ templ.URL(fmt.Sprintf("/posts/%d", props.ID)) }>{ props.Title }</a>
+        </h2>
+        <p>
+            By { props.Author } - { props.CreatedAt.Format("Jan 2, 2026") }
+        </p>
+
+        <p>
+            { props.Content }
+        </p>
+
+        <a href={ templ.URL(fmt.Sprintf("/posts/%d", props.ID)) }>
+            Read more ➡️
+        </a>
+    </article>
+}
