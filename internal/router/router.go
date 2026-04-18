@@ -17,6 +17,9 @@ func Setup(postHandler *handler.PostHandler, userHandler *handler.UserHandler) *
 	r.Use(middleware.CORS())
 	r.Use(middleware.RequestID())
 
+	r.GET("/posts", postHandler.ListPostsHTML)
+	r.GET("/posts/:id", postHandler.GetPostHTML)
+
 	v1 := r.Group("/api/v1")
 	{
 		v1.GET("/posts", postHandler.ListPosts)

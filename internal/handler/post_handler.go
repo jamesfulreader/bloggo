@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jamesfulreader/bloggo/internal/db/sqlc"
+	"github.com/jamesfulreader/bloggo/internal/templates/pages"
 )
 
 // CreatePostRequest defines the expected JSON body for creating a post
@@ -212,4 +214,86 @@ func (h *PostHandler) DeletePost(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusNoContent, nil)
+}
+
+// convertPostsToPostItems converts DB Post models to Templ PostItem models
+func convertPostsToPostItems(posts []sqlc.Post) []pages.PostItem {
+	result := make([]pages.PostItem, len(posts))
+	for i, post := range posts {
+		result[i] = pages.PostItem{
+			ID:        int64(post.ID),
+			Title:     post.Title,
+			Author:    "Anonymous", // TODO: add SQL query to fetch author username
+			CreatedAt: post.CreatedAt,
+			Content:   post.Content,
+		}
+	}
+	return result
+}
+
+func convertPostToPostDetail(post sqlc.Post) pages.PostDetailData {
+	return pages.PostDetailData{
+		ID:        int64(post.ID),
+		Title:     post.Title,
+		Author:    "Anonymous", // TODO: add SQL query to fetch author username
+		CreatedAt: post.CreatedAt,
+		Content:   post.Content,
+	}
+}
+
+func (h *PostHandler) ListPostsHTML(c *gin.Context) {
+	ctx := c.Request.Context()
+	posts, err := h.queries.ListPosts(ctx)
+	if err != nil {
+		// Wrapping the error provides more context for debugging
+		err = fmt.Errorf("handler list posts HTML: %w", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	data := pages.PostListData{
+		Posts: convertPostsToPostItems(posts),
+	}
+
+	var buf bytes.Buffer
+	err = pages.PostListPage(data).Render(ctx, &buf)
+	if err != nil {
+		err = fmt.Errorf("handler list posts HTML render: %w", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	html := buf.String()
+
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(html))
+}
+
+func (h *PostHandler) GetPostHTML(c *gin.Context) {
+	idStr := c.Param("id")
+	ctx := c.Request.Context()
+
+	id, err := strconv.ParseInt(idStr, 10, 32)
+	if err != nil {
+		err = fmt.Errorf("handler get post HTML (invalid id): %w", err)
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	post, err := h.queries.GetPost(ctx, int32(id))
+	if err != nil {
+		err = fmt.Errorf("handler get post HTML (not found): %w", err)
+		c.JSON(http.StatusNotFound, gin.H{"error": "Post not found"})
+		return
+	}
+
+	data := convertPostToPostDetail(post)
+
+	var buf bytes.Buffer
+	err = pages.PostDetailPage(data).Render(ctx, &buf)
+	if err != nil {
+		err = fmt.Errorf("handler get post HTML render: %w", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.Data(http.StatusOK, "text/html; charset=utf-8", buf.Bytes())
 }
